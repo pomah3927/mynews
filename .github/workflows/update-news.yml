@@ -3,7 +3,7 @@ name: Update News JSON
 on:
   schedule:
     # Запускать каждый час (в 0 минут)
-    - cron: '03 * * * *'
+    - cron: '39 * * * *'
   workflow_dispatch: # Кнопка для ручного запуска
 
 permissions:
