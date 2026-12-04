@@ -1,1 +1,29 @@
+{
+  "success": true,
+  "news": [
+    {
+      "title": "В Рязани можно будет оплатить проезд в транспорте в Яндекс Go",
+      "link": "https://xn----itbhkrq3b.xn--p1ai/news/%d0%b2-%d1%80%d1%8f%d0%b7%d0%b0%d0%bd%d0%b8-%d0%bc%d0%be%d0%b6%d0%bd%d0%be-%d0%b1%d1%83%d0%b4%d0%b5%d1%82-%d0%be%d0%bf%d0%bb%d0%b0%d1%82%d0%b8%d1%82%d1%8c-%d0%bf%d1%80%d0%be%d0%b5%d0%b7%d0%b4-%d0%b2/",
+      "date": "1 декабря 2026",
+      "image": "https://xn----itbhkrq3b.xn--p1ai/wp-content/uploads/2026/12/яго-768x433.jpg"
+    },
+    {
       "title": "Скидка 30% на косметический массаж лица и тела",
+      "link": "https://xn----itbhkrq3b.xn--p1ai/news/%d1%81%d0%ba%d0%b8%d0%b4%d0%ba%d0%b0-30-%d0%bd%d0%b0-%d0%ba%d0%be%d1%81%d0%bc%d0%b5%d1%82%d0%b8%d1%87%d0%b5%d1%81%d0%ba%d0%b8%d0%b9-%d0%bc%d0%b0%d1%81%d1%81%d0%b0%d0%b6-%d0%bb%d0%b8%d1%86%d0%b0-%d0%b8/",
+      "date": "30 ноября 2026",
+      "image": "https://xn----itbhkrq3b.xn--p1ai/wp-content/uploads/2026/11/массаж-новость-768x434.jpg"
+    },
+    {
+      "title": "Скидка на курс по снижению веса «Тюнинг Тела»",
+      "link": "https://xn----itbhkrq3b.xn--p1ai/news/%d1%81%d0%ba%d0%b8%d0%b4%d0%ba%d0%b0-%d0%bd%d0%b0-%d0%ba%d1%83%d1%80%d1%81-%d0%bf%d0%be-%d1%81%d0%bd%d0%b8%d0%b6%d0%b5%d0%bd%d0%b8%d1%8e-%d0%b2%d0%b5%d1%81%d0%b0-%d1%82%d1%8e%d0%bd%d0%b8%d0%bd/",
+      "date": "26 ноября 2026",
+      "image": "https://xn----itbhkrq3b.xn--p1ai/wp-content/uploads/2026/11/курс-вес-новость-768x433.jpg"
+    },
+    {
+      "title": "Специальное предложение по ЕЦК от косметолога Марины Захаркиной",
+      "link": "https://xn----itbhkrq3b.xn--p1ai/news/%d1%81%d0%bf%d0%b5%d1%86%d0%b8%d0%b0%d0%bb%d1%8c%d0%bd%d0%be%d0%b5-%d0%bf%d1%80%d0%b5%d0%b4%d0%bb%d0%be%d0%b6%d0%b5%d0%bd%d0%b8%d0%b5-%d0%bf%d0%be-%d0%b5%d1%86%d0%ba-%d0%be%d1%82-%d0%ba%d0%be%d1%81/",
+      "date": "25 ноября 2026",
+      "image": "https://xn----itbhkrq3b.xn--p1ai/wp-content/uploads/2026/11/захаркина-новость-768x433.jpg"
+    }
+  ]
+}
