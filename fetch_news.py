@@ -17,17 +17,21 @@ try:
     with urllib.request.urlopen(req, timeout=20) as response:
         html = response.read().decode('utf-8', errors='ignore')
 
-    # Просто сохраняем первые 100 000 символов страницы для анализа
-    # (этого должно хватить, чтобы увидеть блок с новостями)
-    with open('debug_page.html', 'w', encoding='utf-8') as f:
-        f.write(html[:100000])
-        
-    print("Страница успешно сохранена в debug_page.html")
+    print(f"Успешно скачано {len(html)} символов.")
     
-    # Заглушка, чтобы Actions не падал
-    with open('news.json', 'w', encoding='utf-8') as f:
-        json.dump({"success": False, "news": []}, f)
+    # Сохраняем первые 150 000 символов в файл debug_page.html
+    with open('debug_page.html', 'w', encoding='utf-8') as f:
+        f.write(html[:150000])
+    print("Файл debug_page.html успешно создан!")
 
 except Exception as e:
-    print(f"Ошибка: {e}")
-    exit(1)
+    print(f"Ошибка при скачивании: {e}")
+    # Если произошла ошибка, мы все равно создаем файл, чтобы увидеть, в чем дело
+    with open('debug_page.html', 'w', encoding='utf-8') as f:
+        f.write(f"ОШИБКА ПРИ СКАЧИВАНИИ:\n{e}")
+
+# Создаем пустой news.json, чтобы Actions не ругался
+with open('news.json', 'w', encoding='utf-8') as f:
+    json.dump({"success": False, "news": []}, f)
+
+print("Скрипт завершил работу.")
