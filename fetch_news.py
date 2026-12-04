@@ -27,70 +27,70 @@ try:
     parsed_news = []
     seen_links = set()
 
-    # --- БЛОК 1: Верхний слайдер (b-slider--item) ---
-    item_pattern = re.compile(r'<div class="b-slider--item">(.*?)</div>\s*</div>', re.DOTALL)
-    items = item_pattern.findall(html)
+    # Ищем ВСЕ места, где встречается дата новости (класс b-slide-card__info__date)
+    # Это самый надежный якорь.
+    date_matches = list(re.finditer(r'class=["\']b-slide-card__info__date["\']>(.*?)</', html, re.DOTALL))
     
-    for item_html in items:
-        link_match = re.search(r'<a href=["\']([^"\']+)["\']', item_html)
-        if not link_match: continue
-        link = link_match.group(1)
-        if link in seen_links: continue
-        seen_links.add(link)
-
-        img_match = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', item_html)
-        image_url = img_match.group(1) if img_match else None
-
-        title_match = re.search(r'<span class="b-slide-card__info__title">\s*(.*?)\s*<span class="b-slide-card__info__text">', item_html, re.DOTALL)
-        title = title_match.group(1).strip() if title_match else "Заголовок не найден"
-        title = re.sub('<[^>]+>', '', title).strip()
-
-        date_match = re.search(r'<span class="b-slide-card__info__date">\s*(.*?)\s*</span>', item_html, re.DOTALL)
-        date_str = date_match.group(1).strip() if date_match else "Недавно"
+    for match in date_matches:
+        date_str = match.group(1).strip()
         
+        # Парсим дату для сортировки
         date_obj = datetime(1970, 1, 1)
         parts = date_str.split()
         if len(parts) == 3 and parts[1].lower() in months:
             date_obj = datetime(int(parts[2]), months[parts[1].lower()], int(parts[0]))
-
-        parsed_news.append({
-            "title": title, "link": link, "date": date_str, "image": image_url, "date_obj": date_obj
-        })
-
-    # --- БЛОК 2: Нижняя сетка новостей (b-slide-card) ---
-    # Ищем все карточки в нижней сетке
-    card_pattern = re.compile(r'<div class="col-md-4">\s*<div class="b-slide-card">(.*?)</div>\s*</div>\s*</div>', re.DOTALL)
-    cards = card_pattern.findall(html)
-    
-    for card_html in cards:
-        link_match = re.search(r'<a href=["\']([^"\']+)["\']', card_html)
-        if not link_match: continue
-        link = link_match.group(1)
-        if link in seen_links: continue
-        seen_links.add(link)
-
-        img_match = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', card_html)
-        image_url = img_match.group(1) if img_match else None
-
-        # В нижнем блоке заголовок лежит в info__text, а не в info__title
-        title_match = re.search(r'<div class="b-slide-card__info__text">\s*(.*?)\s*</div>', card_html, re.DOTALL)
-        title = title_match.group(1).strip() if title_match else "Заголовок не найден"
-        title = re.sub('<[^>]+>', '', title).strip()
-
-        date_match = re.search(r'<div class="b-slide-card__info__date">\s*(.*?)\s*</div>', card_html, re.DOTALL)
-        date_str = date_match.group(1).strip() if date_match else "Недавно"
+            
+        # Берем кусок HTML ВОКРУГ этой даты (1500 символов до и 500 после)
+        # Этого хватит, чтобы захватить всю карточку новости целиком
+        start_pos = max(0, match.start() - 1500)
+        end_pos = min(len(html), match.end() + 500)
+        context_block = html[start_pos:end_pos]
         
-        date_obj = datetime(1970, 1, 1)
-        parts = date_str.split()
-        if len(parts) == 3 and parts[1].lower() in months:
-            date_obj = datetime(int(parts[2]), months[parts[1].lower()], int(parts[0]))
-
+        # 1. Ищем ссылку
+        link_match = re.search(r'<a href=["\']([^"\']*?/news/[^"\']+)["\']', context_block)
+        if not link_match:
+            continue
+        link = link_match.group(1)
+        
+        if link in seen_links:
+            continue
+        seen_links.add(link)
+        
+        # 2. Ищем картинку
+        img_match = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', context_block)
+        image_url = img_match.group(1) if img_match else None
+        
+        # 3. Ищем заголовок
+        # Пробуем найти по классу info__title (как в верхнем слайдере)
+        title_match = re.search(r'class=["\']b-slide-card__info__title["\']>\s*(.*?)\s*<span', context_block, re.DOTALL)
+        title = ""
+        
+        if title_match:
+            title = title_match.group(1).strip()
+        else:
+            # Если не нашли, пробуем найти по классу info__text (как в нижнем блоке)
+            title_match = re.search(r'class=["\']b-slide-card__info__text["\']>\s*(.*?)\s*</div>', context_block, re.DOTALL)
+            if title_match:
+                title = title_match.group(1).strip()
+                
+        # Очищаем заголовок от оставшихся HTML-тегов
+        if title:
+            title = re.sub('<[^>]+>', '', title).strip()
+            # Убираем лишние переносы строк и пробелы
+            title = re.sub(r'\s+', ' ', title)
+        else:
+            title = "Заголовок не найден"
+            
         parsed_news.append({
-            "title": title, "link": link, "date": date_str, "image": image_url, "date_obj": date_obj
+            "title": title,
+            "link": link,
+            "date": date_str,
+            "image": image_url,
+            "date_obj": date_obj
         })
 
     if parsed_news:
-        # Сортируем все найденные новости (и из верхнего, и из нижнего блока) по дате
+        # Сортируем все найденные новости по дате
         parsed_news.sort(key=lambda x: x['date_obj'], reverse=True)
         
         # Берем 4 самые свежие
@@ -104,9 +104,9 @@ try:
         with open('news.json', 'w', encoding='utf-8') as f:
             json.dump(news_data, f, ensure_ascii=False, indent=2)
             
-        print(f"Успех! Сохранено {len(top_news)} новостей.")
+        print(f"Успех! Найдено и сохранено {len(top_news)} новостей.")
         for n in top_news:
-            print(f" - {n['title']} | {n['date']}")
+            print(f" - {n['date']} | {n['title']}")
     else:
         raise ValueError("Не удалось найти новости на странице")
 
