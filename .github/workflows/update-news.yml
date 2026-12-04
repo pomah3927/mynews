@@ -2,7 +2,7 @@ name: Update News JSON
 
 on:
   schedule:
-    - cron: '0 * * * *'
+    - cron: '33 * * * *'
   workflow_dispatch:
 
 # ЭТА СТРОКА ДАЕТ ПРАВА НА ЗАПИСЬ ФАЙЛОВ В РЕПОЗИТОРИЙ
