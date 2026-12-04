@@ -13,7 +13,6 @@ headers = {
 
 req = urllib.request.Request(url, headers=headers)
 
-# Словарь для перевода названий месяцев в числа
 months = {
     'января': 1, 'февраля': 2, 'марта': 3, 'апреля': 4,
     'мая': 5, 'июня': 6, 'июля': 7, 'августа': 8,
@@ -24,60 +23,70 @@ try:
     print("Запрашиваем HTML страницу...")
     with urllib.request.urlopen(req, timeout=20) as response:
         html = response.read().decode('utf-8', errors='ignore')
-        
-    link_pattern = re.compile(r'<a\s+[^>]*href=["\']([^"\']*?/news/[^"\']+)["\'][^>]*>(.*?)</a>', re.IGNORECASE | re.DOTALL)
-    matches = link_pattern.findall(html)
+
+    # Ищем все заголовки (h1, h2, h3, h4) на странице
+    title_pattern = re.compile(r'<h[1-4][^>]*>(.*?)</h[1-4]>', re.IGNORECASE | re.DOTALL)
+    titles = title_pattern.findall(html)
     
     parsed_news = []
     seen_links = set()
     
-    for link, raw_title in matches:
+    for raw_title in titles:
+        # Очищаем заголовок от HTML-тегов
+        clean_title = re.sub('<[^>]+>', ' ', raw_title)
+        clean_title = re.sub(r'\s+', ' ', clean_title).strip()
+        
+        # Нас интересуют заголовки длиннее 15 символов (отсекаем "Меню" и прочее)
+        if len(clean_title) < 15:
+            continue
+            
+        # Ищем, есть ли внутри этого заголовка ссылка (или ссылка сразу перед ним)
+        # Обычно в WordPress заголовок обернут в <a href="...">Заголовок</a>
+        # Давайте найдем позицию этого заголовка в HTML
+        title_pos = html.find(raw_title)
+        if title_pos == -1:
+            continue
+            
+        # Берем кусок HTML вокруг заголовка (1500 символов до и 1500 после)
+        start_pos = max(0, title_pos - 1500)
+        end_pos = min(len(html), title_pos + 1500)
+        context_block = html[start_pos:end_pos]
+        
+        # Ищем ссылку на новость в этом куске
+        link_match = re.search(r'href=["\']([^"\']*?/news/[^"\']+)["\']', context_block)
+        if not link_match:
+            continue
+            
+        link = link_match.group(1)
         if link.startswith('/'):
             link = "https://xn----itbhkrq3b.xn--p1ai" + link
-        
+            
         if link in seen_links:
             continue
         seen_links.add(link)
         
-        clean_title = re.sub('<[^>]+>', ' ', raw_title)
-        clean_title = re.sub(r'\s+', ' ', clean_title).strip()
-        
-        if len(clean_title) < 15:
-            continue
-            
-        # --- Поиск картинки ---
-        link_pos = html.find(f'href="{link}"')
-        if link_pos == -1:
-            short_link = link.replace("https://xn----itbhkrq3b.xn--p1ai", "")
-            link_pos = html.find(f'href="{short_link}"')
-            
+        # Ищем картинку в этом же куске HTML
         image_url = None
-        if link_pos != -1:
-            start_pos = max(0, link_pos - 1500)
-            end_pos = min(len(html), link_pos + 1000)
-            context_block = html[start_pos:end_pos]
-            
-            img_match = re.search(r'<img[^>]+src=["\']([^"\']+\.(?:jpg|jpeg|png|webp))["\']', context_block, re.IGNORECASE)
-            if img_match:
-                img_src = img_match.group(1)
-                if img_src.startswith('/'):
-                    image_url = "https://xn----itbhkrq3b.xn--p1ai" + img_src
-                elif img_src.startswith('http'):
-                    image_url = img_src
-                elif img_src.startswith('//'):
-                    image_url = "https:" + img_src
-                else:
-                    image_url = "https://xn----itbhkrq3b.xn--p1ai/" + img_src
+        img_match = re.search(r'<img[^>]+src=["\']([^"\']+\.(?:jpg|jpeg|png|webp))["\']', context_block, re.IGNORECASE)
+        if img_match:
+            img_src = img_match.group(1)
+            if img_src.startswith('/'):
+                image_url = "https://xn----itbhkrq3b.xn--p1ai" + img_src
+            elif img_src.startswith('http'):
+                image_url = img_src
+            elif img_src.startswith('//'):
+                image_url = "https:" + img_src
+            else:
+                image_url = "https://xn----itbhkrq3b.xn--p1ai/" + img_src
 
-        # --- Обработка даты ---
-        date_match = re.search(r'(\d{1,2}\s+[а-яА-Я]+\s+\d{4})', clean_title)
+        # Ищем дату в тексте заголовка или рядом с ним
+        date_match = re.search(r'(\d{1,2}\s+[а-яА-Я]+\s+\d{4})', clean_title + " " + context_block)
         
         date_str = "Недавно"
-        date_obj = datetime(1970, 1, 1) # Базовая дата на случай, если не найдем
+        date_obj = datetime(1970, 1, 1)
         
         if date_match:
             date_str = date_match.group(1)
-            # Пытаемся превратить "1 декабря 2026" в объект даты для сортировки
             parts = date_str.split()
             if len(parts) == 3:
                 day = int(parts[0])
@@ -86,34 +95,33 @@ try:
                 if month_name in months:
                     date_obj = datetime(year, months[month_name], day)
 
-        # Обрезка заголовка (оставляем только первое предложение)
-        title_part = clean_title.split(date_str)[0].strip() if date_match else clean_title
-        sentence_end = re.search(r'[.!?]', title_part)
+        # Обрезаем заголовок до первого предложения, чтобы убрать анонс
+        sentence_end = re.search(r'[.!?]', clean_title)
         if sentence_end:
-            title_part = title_part[:sentence_end.end()].strip()
-        if len(title_part) > 80:
-            title_part = title_part[:77] + "..."
+            clean_title = clean_title[:sentence_end.end()].strip()
+        if len(clean_title) > 80:
+            clean_title = clean_title[:77] + "..."
 
         parsed_news.append({
-            "title": title_part,
+            "title": clean_title,
             "link": link,
             "date": date_str,
             "image": image_url,
-            "date_obj": date_obj # Сохраняем дату для сортировки (потом удалим)
+            "date_obj": date_obj
         })
         
-        # Собираем больше новостей (например, 10), чтобы было из чего выбирать
+        # Собираем максимум 10 новостей, чтобы потом отсортировать
         if len(parsed_news) >= 10:
             break
 
     if parsed_news:
-        # СОРТИРОВКА: Сортируем список по полю date_obj (от новых к старым)
+        # Сортируем по дате (от новых к старым)
         parsed_news.sort(key=lambda x: x['date_obj'], reverse=True)
         
-        # Берем только 4 самые свежие
+        # Берем 4 самые свежие
         top_news = parsed_news[:4]
         
-        # Удаляем служебное поле date_obj перед сохранением
+        # Удаляем служебное поле
         for news in top_news:
             del news['date_obj']
 
@@ -122,9 +130,9 @@ try:
         with open('news.json', 'w', encoding='utf-8') as f:
             json.dump(news_data, f, ensure_ascii=False, indent=2)
             
-        print(f"Успех! Отсортировано и сохранено {len(top_news)} самых свежих новостей.")
+        print(f"Успех! Сохранено {len(top_news)} новостей.")
     else:
-        raise ValueError("Не удалось найти новости на странице")
+        raise ValueError("Не удалось найти заголовки новостей")
 
 except Exception as e:
     print(f"Ошибка при скачивании: {e}")
