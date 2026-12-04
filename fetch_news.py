@@ -1,11 +1,10 @@
 import urllib.request
 import json
 import re
-from urllib.parse import urlparse
+from html import unescape
 
 url = "https://xn----itbhkrq3b.xn--p1ai/"
 
-# Маскируемся под обычный браузер
 headers = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
     'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
@@ -19,65 +18,97 @@ try:
     with urllib.request.urlopen(req, timeout=20) as response:
         html = response.read().decode('utf-8', errors='ignore')
         
-    print(f"Успешно скачано {len(html)} символов HTML.")
+    # Ищем все блоки, которые похожи на карточки новостей.
+    # Мы ищем <a ...>ссылка</a> и смотрим, есть ли рядом <img ...>
+    # Регулярка ищет блоки от <div или <article до </div> или </article>
+    # Внутри блока ищем картинку (src) и ссылку (href)
     
-    # Ищем все теги <a> (ссылки) на странице
-    # Регулярка ищет: <a href="ссылка" ...>Текст ссылки</a>
-    # Мы ищем ссылки, в которых есть слово 'news' или которые ведут на этот же сайт
-    link_pattern = re.compile(r'<a\s+[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', re.IGNORECASE | re.DOTALL)
+    # Для надежности разобьем HTML на куски по тегам <a>
+    # И для каждой ссылки на новость поищем картинку в 500 символах ПЕРЕД ней (обычно картинка идет до заголовка)
+    
+    link_pattern = re.compile(r'<a\s+[^>]*href=["\']([^"\']*?/news/[^"\']+)["\'][^>]*>(.*?)</a>', re.IGNORECASE | re.DOTALL)
     matches = link_pattern.findall(html)
     
     parsed_news = []
     seen_links = set()
     
-    for link, title in matches:
-        # Очищаем заголовок от лишних HTML-тегов (например, <span>)
-        clean_title = re.sub('<[^>]+>', '', title).strip()
+    for link, raw_title in matches:
+        # Делаем ссылку абсолютной
+        if link.startswith('/'):
+            link = "https://xn----itbhkrq3b.xn--p1ai" + link
         
-        # Нас интересуют только ссылки, где есть 'news' или '/api/'
-        # И где заголовок достаточно длинный (чтобы отсеять пустые ссылки и кнопки)
-        if ('news' in link.lower() or '/api/' in link.lower()) and len(clean_title) > 10:
+        if link in seen_links:
+            continue
+        seen_links.add(link)
+        
+        # Очищаем заголовок
+        clean_title = re.sub('<[^>]+>', ' ', raw_title)
+        clean_title = re.sub(r'\s+', ' ', clean_title).strip()
+        
+        if len(clean_title) < 15:
+            continue
             
-            # Делаем ссылку абсолютной (если она относительная)
-            if link.startswith('/'):
-                link = "https://xn----itbhkrq3b.xn--p1ai" + link
+        # --- ПОИСК КАРТИНКИ ---
+        # Находим место в HTML, где находится эта ссылка
+        link_pos = html.find(f'href="{link}"')
+        if link_pos == -1:
+            # Если ссылка относительная, ищем по-другому
+            short_link = link.replace("https://xn----itbhkrq3b.xn--p1ai", "")
+            link_pos = html.find(f'href="{short_link}"')
             
-            # Избегаем дубликатов
-            if link not in seen_links:
-                seen_links.add(link)
-                
-                # Ищем картинку рядом со ссылкой (если есть)
-                # Это сложно сделать точно, поэтому просто ставим заглушку
-                # Если на сайте есть картинки, они могут подтянуться автоматически
-                
-                parsed_news.append({
-                    "title": clean_title,
-                    "link": link,
-                    "date": "Недавно", # Сайт может не отдавать дату в ссылке, ставим заглушку
-                    "image": None
-                })
+        image_url = None
+        
+        if link_pos != -1:
+            # Берем кусок HTML вокруг ссылки (например, 1000 символов до и 500 после)
+            start_pos = max(0, link_pos - 1500)
+            end_pos = min(len(html), link_pos + 1000)
+            context_block = html[start_pos:end_pos]
+            
+            # Ищем картинку в этом блоке
+            img_match = re.search(r'<img[^>]+src=["\']([^"\']+\.(?:jpg|jpeg|png|webp))["\']', context_block, re.IGNORECASE)
+            if img_match:
+                img_src = img_match.group(1)
+                # Если картинка относительная - делаем абсолютной
+                if img_src.startswith('/'):
+                    image_url = "https://xn----itbhkrq3b.xn--p1ai" + img_src
+                elif img_src.startswith('http'):
+                    image_url = img_src
+                else:
+                    # Иногда ссылки вида data:image или //site.com
+                    if img_src.startswith('//'):
+                        image_url = "https:" + img_src
+                    else:
+                        image_url = "https://xn----itbhkrq3b.xn--p1ai/" + img_src
+
+        # Обработка даты и обрезка заголовка
+        date_match = re.search(r'(\d{1,2}\s+[а-яА-Я]+\s+\d{4})', clean_title)
+        date = date_match.group(1) if date_match else "Недавно"
+        
+        title_part = clean_title.split(date)[0].strip() if date_match else clean_title
+        if len(title_part) > 80:
+            sentence_end = re.search(r'[.!?]', title_part)
+            if sentence_end:
+                title_part = title_part[:sentence_end.end()].strip()
+            else:
+                title_part = title_part[:70] + "..."
+
+        parsed_news.append({
+            "title": title_part,
+            "link": link,
+            "date": date,
+            "image": image_url # Теперь тут реальная ссылка с сайта!
+        })
         
         if len(parsed_news) >= 4:
             break
-            
-    if not parsed_news:
-        # Если вообще ничего не нашли, пробуем вытащить хоть какие-то ссылки на новости
-        print("Стандартный поиск не дал результатов. Пробуем вытащить любые ссылки...")
-        # Ищем просто все ссылки, ведущие на новости
-        simple_links = re.findall(r'href=["\'](https?://[^"\']*?/news/[^"\']+)["\']', html)
-        for link in simple_links[:4]:
-            parsed_news.append({
-                "title": "Новость (заголовок не распознан)",
-                "link": link,
-                "date": "Недавно",
-                "image": None
-            })
 
     if parsed_news:
         news_data = {"success": True, "news": parsed_news}
         with open('news.json', 'w', encoding='utf-8') as f:
             json.dump(news_data, f, ensure_ascii=False, indent=2)
-        print(f"Успех! Найдено и сохранено {len(parsed_news)} новостей.")
+        print(f"Успех! Найдено {len(parsed_news)} новостей.")
+        for n in parsed_news:
+            print(f" - {n['title'][:30]}... | Картинка: {'ЕСТЬ' if n['image'] else 'НЕТ'}")
     else:
         raise ValueError("Не удалось найти новости на странице")
 
