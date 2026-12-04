@@ -1,0 +1,44 @@
+name: Update News JSON
+
+on:
+  schedule:
+    # Запуск каждый час (в 0 минут). Время указано в UTC.
+    # Если хотите раз в 30 минут, используйте '*/30 * * * *'
+    - cron: '0 * * * *'
+  workflow_dispatch: # Это кнопка для ручного запуска (чтобы проверить сразу)
+
+permissions:
+  contents: write # Разрешаем роботу делать коммиты в репозиторий
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Run fetch script
+        run: python fetch_news.py
+
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          
+          # Добавляем файл и проверяем, изменился ли он
+          git add news.json
+          
+          # Если изменений нет, просто выходим без ошибки
+          if git diff --staged --quiet; then
+            echo "Новости не изменились, пропускаем коммит."
+            exit 0
+          fi
+          
+          # Если новости обновились, делаем коммит
+          git commit -m "Auto-update news.json [skip ci]"
+          git push
