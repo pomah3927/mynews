@@ -24,7 +24,6 @@ try:
     with urllib.request.urlopen(req, timeout=20) as response:
         html = response.read().decode('utf-8', errors='ignore')
         
-    # Ищем ВСЕ ссылки, ведущие на /news/
     link_pattern = re.compile(r'<a\s+[^>]*href=["\']([^"\']*?/news/[^"\']+)["\'][^>]*>', re.IGNORECASE)
     matches = list(link_pattern.finditer(html))
     
@@ -40,16 +39,21 @@ try:
             continue
         seen_links.add(link)
         
-        # Берем кусок HTML ПОСЛЕ ссылки (до 800 символов). Там обычно лежит заголовок и картинка.
-        end_pos = min(len(html), match.end() + 800)
-        context_block = html[match.end():end_pos]
+        # Берем кусок HTML ДО и ПОСЛЕ ссылки (чтобы точно захватить заголовок и дату)
+        start_pos = max(0, match.start() - 200)
+        end_pos = min(len(html), match.end() + 1500)
+        context_block = html[start_pos:end_pos]
         
-        # Очищаем текст от HTML-тегов в этом блоке
-        text_content = re.sub('<[^>]+>', ' ', context_block)
-        text_content = re.sub(r'\s+', ' ', text_content).strip()
+        # 1. Убираем картинки, скрипты и стили из блока, чтобы они не мешали искать текст
+        clean_text = re.sub(r'<(script|style|img)[^>]*>.*?</\1>', ' ', context_block, flags=re.DOTALL|re.IGNORECASE)
+        clean_text = re.sub(r'<img[^>]*>', ' ', clean_text, flags=re.IGNORECASE)
         
-        # Ищем дату в этом тексте
-        date_match = re.search(r'(\d{1,2}\s+[а-яА-Я]+\s+\d{4})', text_content)
+        # 2. Убираем все остальные HTML-теги
+        clean_text = re.sub('<[^>]+>', ' ', clean_text)
+        clean_text = re.sub(r'\s+', ' ', clean_text).strip()
+        
+        # 3. Ищем дату
+        date_match = re.search(r'(\d{1,2}\s+[а-яА-Я]+\s+\d{4})', clean_text)
         date_str = "Недавно"
         date_obj = datetime(1970, 1, 1)
         
@@ -63,10 +67,11 @@ try:
                 if month_name in months:
                     date_obj = datetime(year, months[month_name], day)
 
-        # Формируем заголовок: берем текст, убираем дату и обрезаем до первого предложения
-        title_part = text_content.split(date_str)[0].strip() if date_match else text_content
+        # 4. Формируем заголовок
+        # Берем текст, отрезаем дату и всё, что после неё
+        title_part = clean_text.split(date_str)[0].strip() if date_match else clean_text
         
-        # Обрезаем до первой точки, чтобы убрать анонс
+        # Обрезаем до первой точки (убираем анонс)
         sentence_end = re.search(r'[.!?]', title_part)
         if sentence_end:
             title_part = title_part[:sentence_end.end()].strip()
@@ -74,11 +79,11 @@ try:
         if len(title_part) > 80:
             title_part = title_part[:77] + "..."
             
-        # Если заголовок получился пустым или слишком коротким, пропускаем
+        # Если заголовок получился слишком коротким (например, просто "Читать"), пропускаем
         if len(title_part) < 10:
             continue
             
-        # Ищем картинку в этом же блоке
+        # 5. Ищем картинку в этом же куске
         image_url = None
         img_match = re.search(r'<img[^>]+src=["\']([^"\']+\.(?:jpg|jpeg|png|webp))["\']', context_block, re.IGNORECASE)
         if img_match:
@@ -104,7 +109,7 @@ try:
             break
 
     if parsed_news:
-        # Сортируем по дате (от новых к старым)
+        # Сортируем по дате
         parsed_news.sort(key=lambda x: x['date_obj'], reverse=True)
         
         top_news = parsed_news[:4]
