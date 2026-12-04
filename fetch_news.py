@@ -1,22 +1,15 @@
 import urllib.request
 import json
 import re
+from urllib.parse import urlparse
 
-# Стучимся на главную страницу сайта, а не в API
 url = "https://xn----itbhkrq3b.xn--p1ai/"
 
-# Делаем вид, что мы реальный русский пользователь с Windows
+# Маскируемся под обычный браузер
 headers = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
     'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
     'Accept-Language': 'ru-RU,ru;q=0.8,en-US;q=0.5,en;q=0.3',
-    'Connection': 'keep-alive',
-    'Upgrade-Insecure-Requests': '1',
-    'Sec-Fetch-Dest': 'document',
-    'Sec-Fetch-Mode': 'navigate',
-    'Sec-Fetch-Site': 'none',
-    'Sec-Fetch-User': '?1',
-    'Cache-Control': 'max-age=0'
 }
 
 req = urllib.request.Request(url, headers=headers)
@@ -28,53 +21,63 @@ try:
         
     print(f"Успешно скачано {len(html)} символов HTML.")
     
-    # Ищем JSON-LD (встроенные данные для поисковиков)
-    # Сайты на WordPress (а этот сайт явно на нем) часто кладут новости туда
-    matches = re.findall(r'<script type="application/ld\+json">(.*?)</script>', html, re.DOTALL)
+    # Ищем все теги <a> (ссылки) на странице
+    # Регулярка ищет: <a href="ссылка" ...>Текст ссылки</a>
+    # Мы ищем ссылки, в которых есть слово 'news' или которые ведут на этот же сайт
+    link_pattern = re.compile(r'<a\s+[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', re.IGNORECASE | re.DOTALL)
+    matches = link_pattern.findall(html)
     
-    news_data = None
-    for match in matches:
-        try:
-            data = json.loads(match)
-            # Если нашли блок с новостями (обычно это ItemList или NewsArticle)
-            if "@type" in data and data["@type"] in ["ItemList", "NewsArticle", "Blog"]:
-                news_data = data
-                break
-            elif "@graph" in data:
-                for item in data["@graph"]:
-                    if item.get("@type") in ["ItemList", "NewsArticle", "Blog"]:
-                        news_data = item
-                        break
-        except:
-            continue
-
-    # Если JSON-LD не нашли, пробуем вытащить через регулярные выражения (поиск ссылок на новости)
-    if not news_data:
-        print("JSON-LD не найден, пробуем парсить ссылки...")
-        # Ищем все ссылки, которые ведут на /news/
-        links = re.findall(r'href="(https://xn----itbhkrq3b\.xn--p1ai/news/[^"]+)"[^>]*>(.*?)</a>', html)
+    parsed_news = []
+    seen_links = set()
+    
+    for link, title in matches:
+        # Очищаем заголовок от лишних HTML-тегов (например, <span>)
+        clean_title = re.sub('<[^>]+>', '', title).strip()
         
-        # Собираем из них подобие JSON
-        parsed_news = []
-        for link, title in links[:4]:
-            # Очищаем заголовок от HTML тегов
-            clean_title = re.sub('<[^>]+>', '', title).strip()
-            if clean_title:
+        # Нас интересуют только ссылки, где есть 'news' или '/api/'
+        # И где заголовок достаточно длинный (чтобы отсеять пустые ссылки и кнопки)
+        if ('news' in link.lower() or '/api/' in link.lower()) and len(clean_title) > 10:
+            
+            # Делаем ссылку абсолютной (если она относительная)
+            if link.startswith('/'):
+                link = "https://xn----itbhkrq3b.xn--p1ai" + link
+            
+            # Избегаем дубликатов
+            if link not in seen_links:
+                seen_links.add(link)
+                
+                # Ищем картинку рядом со ссылкой (если есть)
+                # Это сложно сделать точно, поэтому просто ставим заглушку
+                # Если на сайте есть картинки, они могут подтянуться автоматически
+                
                 parsed_news.append({
                     "title": clean_title,
                     "link": link,
-                    "date": "Сегодня",
+                    "date": "Недавно", # Сайт может не отдавать дату в ссылке, ставим заглушку
                     "image": None
                 })
         
-        if parsed_news:
-            news_data = {"success": True, "news": parsed_news}
+        if len(parsed_news) >= 4:
+            break
+            
+    if not parsed_news:
+        # Если вообще ничего не нашли, пробуем вытащить хоть какие-то ссылки на новости
+        print("Стандартный поиск не дал результатов. Пробуем вытащить любые ссылки...")
+        # Ищем просто все ссылки, ведущие на новости
+        simple_links = re.findall(r'href=["\'](https?://[^"\']*?/news/[^"\']+)["\']', html)
+        for link in simple_links[:4]:
+            parsed_news.append({
+                "title": "Новость (заголовок не распознан)",
+                "link": link,
+                "date": "Недавно",
+                "image": None
+            })
 
-    # Сохраняем результат
-    if news_data:
+    if parsed_news:
+        news_data = {"success": True, "news": parsed_news}
         with open('news.json', 'w', encoding='utf-8') as f:
             json.dump(news_data, f, ensure_ascii=False, indent=2)
-        print("Успех! Новости сохранены в news.json")
+        print(f"Успех! Найдено и сохранено {len(parsed_news)} новостей.")
     else:
         raise ValueError("Не удалось найти новости на странице")
 
