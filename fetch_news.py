@@ -27,70 +27,80 @@ try:
     parsed_news = []
     seen_links = set()
 
-    # Ищем ВСЕ места, где встречается дата новости (класс b-slide-card__info__date)
-    # Это самый надежный якорь.
+    # === ПРОХОД 1: Ищем по датам (нижняя сетка) ===
     date_matches = list(re.finditer(r'class=["\']b-slide-card__info__date["\']>(.*?)</', html, re.DOTALL))
     
     for match in date_matches:
         date_str = match.group(1).strip()
-        
-        # Парсим дату для сортировки
         date_obj = datetime(1970, 1, 1)
         parts = date_str.split()
         if len(parts) == 3 and parts[1].lower() in months:
             date_obj = datetime(int(parts[2]), months[parts[1].lower()], int(parts[0]))
             
-        # Берем кусок HTML ВОКРУГ этой даты (1500 символов до и 500 после)
-        # Этого хватит, чтобы захватить всю карточку новости целиком
         start_pos = max(0, match.start() - 1500)
         end_pos = min(len(html), match.end() + 500)
         context_block = html[start_pos:end_pos]
         
-        # 1. Ищем ссылку
         link_match = re.search(r'<a href=["\']([^"\']*?/news/[^"\']+)["\']', context_block)
-        if not link_match:
-            continue
+        if not link_match: continue
         link = link_match.group(1)
-        
-        if link in seen_links:
-            continue
+        if link in seen_links: continue
         seen_links.add(link)
         
-        # 2. Ищем картинку
         img_match = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', context_block)
         image_url = img_match.group(1) if img_match else None
         
-        # 3. Ищем заголовок
-        # Пробуем найти по классу info__title (как в верхнем слайдере)
         title_match = re.search(r'class=["\']b-slide-card__info__title["\']>\s*(.*?)\s*<span', context_block, re.DOTALL)
-        title = ""
+        title = title_match.group(1).strip() if title_match else ""
         
-        if title_match:
-            title = title_match.group(1).strip()
-        else:
-            # Если не нашли, пробуем найти по классу info__text (как в нижнем блоке)
+        if not title:
             title_match = re.search(r'class=["\']b-slide-card__info__text["\']>\s*(.*?)\s*</div>', context_block, re.DOTALL)
             if title_match:
                 title = title_match.group(1).strip()
                 
-        # Очищаем заголовок от оставшихся HTML-тегов
-        if title:
-            title = re.sub('<[^>]+>', '', title).strip()
-            # Убираем лишние переносы строк и пробелы
-            title = re.sub(r'\s+', ' ', title)
-        else:
-            title = "Заголовок не найден"
+        title = re.sub('<[^>]+>', '', title).strip()
+        title = re.sub(r'\s+', ' ', title)
+        if not title: title = "Заголовок не найден"
             
         parsed_news.append({
-            "title": title,
-            "link": link,
-            "date": date_str,
-            "image": image_url,
-            "date_obj": date_obj
+            "title": title, "link": link, "date": date_str, "image": image_url, "date_obj": date_obj
+        })
+
+    # === ПРОХОД 2: Ищем в верхнем слайдере (b-slider--item) ===
+    item_pattern = re.compile(r'<div class="b-slider--item">(.*?)</div>\s*</div>', re.DOTALL)
+    items = item_pattern.findall(html)
+    
+    for item_html in items:
+        link_match = re.search(r'<a href=["\']([^"\']+)["\']', item_html)
+        if not link_match: continue
+        link = link_match.group(1)
+        if link in seen_links: continue # Если уже нашли в проходе 1, пропускаем
+        seen_links.add(link)
+
+        img_match = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', item_html)
+        image_url = img_match.group(1) if img_match else None
+
+        # Ищем заголовок в верхнем слайдере
+        title_match = re.search(r'<span class="b-slide-card__info__title">\s*(.*?)\s*<span class="b-slide-card__info__text">', item_html, re.DOTALL)
+        title = title_match.group(1).strip() if title_match else "Заголовок не найден"
+        title = re.sub('<[^>]+>', '', title).strip()
+        title = re.sub(r'\s+', ' ', title)
+
+        # Ищем дату в верхнем слайдере
+        date_match = re.search(r'<span class="b-slide-card__info__date">\s*(.*?)\s*</span>', item_html, re.DOTALL)
+        date_str = date_match.group(1).strip() if date_match else "Недавно"
+        
+        date_obj = datetime(1970, 1, 1)
+        parts = date_str.split()
+        if len(parts) == 3 and parts[1].lower() in months:
+            date_obj = datetime(int(parts[2]), months[parts[1].lower()], int(parts[0]))
+
+        parsed_news.append({
+            "title": title, "link": link, "date": date_str, "image": image_url, "date_obj": date_obj
         })
 
     if parsed_news:
-        # Сортируем все найденные новости по дате
+        # Сортируем ВСЕ найденные новости по дате (от новых к старым)
         parsed_news.sort(key=lambda x: x['date_obj'], reverse=True)
         
         # Берем 4 самые свежие
