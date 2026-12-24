@@ -2,6 +2,12 @@
   "success": true,
   "news": [
     {
+      "title": "Акция по ЕЦК в мебельной компании «В РАЗМЕР»",
+      "link": "https://xn----itbhkrq3b.xn--p1ai/news/%d0%b0%d0%ba%d1%86%d0%b8%d1%8f-%d0%bf%d0%be-%d0%b5%d1%86%d0%ba-%d0%b2-%d0%bc%d0%b5%d0%b1%d0%b5%d0%bb%d1%8c%d0%bd%d0%be%d0%b9-%d0%ba%d0%be%d0%bc%d0%bf%d0%b0%d0%bd%d0%b8%d0%b8-%d0%b2-%d1%80%d0%b0/",
+      "date": "24 декабря 2026",
+      "image": "https://xn----itbhkrq3b.xn--p1ai/wp-content/uploads/2026/12/в-размер-новость-768x433.jpg"
+    },
+    {
       "title": "Скидка по ЕЦК в магазине дверей «Двери Нева»",
       "link": "https://xn----itbhkrq3b.xn--p1ai/news/%d1%81%d0%ba%d0%b8%d0%b4%d0%ba%d0%b0-%d0%bf%d0%be-%d0%b5%d1%86%d0%ba-%d0%b2-%d0%bc%d0%b0%d0%b3%d0%b0%d0%b7%d0%b8%d0%bd%d0%b5-%d0%b4%d0%b2%d0%b5%d1%80%d0%b5%d0%b9-%d0%b4%d0%b2%d0%b5%d1%80%d0%b8/",
       "date": "23 декабря 2026",
@@ -18,12 +24,6 @@
       "link": "https://xn----itbhkrq3b.xn--p1ai/news/%d0%bd%d0%be%d0%b2%d1%8b%d0%b5-%d1%82%d0%b0%d1%80%d0%b8%d1%84%d1%8b-%d0%bd%d0%b0-%d0%bf%d1%80%d0%be%d0%b5%d0%b7%d0%b4-%d0%b2-%d0%b0%d0%b2%d1%82%d0%be%d0%b1%d1%83%d1%81%d0%b0%d1%85-%d0%b8-%d1%82%d1%80/",
       "date": "18 декабря 2026",
       "image": "https://xn----itbhkrq3b.xn--p1ai/wp-content/uploads/2026/12/урт-768x433.jpg"
-    },
-    {
-      "title": "Скидка по ЕЦК в магазине «Аэстетик»",
-      "link": "https://xn----itbhkrq3b.xn--p1ai/news/%d1%81%d0%ba%d0%b8%d0%b4%d0%ba%d0%b0-%d0%bf%d0%be-%d0%b5%d1%86%d0%ba-%d0%b2-%d0%bc%d0%b0%d0%b3%d0%b0%d0%b7%d0%b8%d0%bd%d0%b5-%d0%b0%d1%8d%d1%81%d1%82%d0%b5%d1%82%d0%b8%d0%ba/",
-      "date": "17 декабря 2026",
-      "image": "https://xn----itbhkrq3b.xn--p1ai/wp-content/uploads/2026/12/аэстик-новость-768x433.jpg"
     }
   ]
 }
